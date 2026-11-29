@@ -129,7 +129,8 @@ class StandardScaler:
         xarray objects. The returned xarray object is Dask-backed and lazy if the input
         is Dask-backed. With CuPy selected, variables with unsupported dtypes use
         the CPU and follow the same reduction rules as under NumPy.
-        Standard deviation requires excluding datetime and timedelta data variables.
+        Standalone datetime or timedelta data arrays support mean removal only.
+        Dataset reductions follow Xarray's dtype selection.
         """
         return to_host(self._scale(X, dim=dim, with_std=with_std))
 
@@ -140,8 +141,7 @@ class StandardScaler:
         with_std: bool = False,
     ) -> xr.Dataset | xr.DataArray:
         """Scale on the selected backend, keeping private POD intermediates there."""
-        variables = X.data_vars.values() if isinstance(X, xr.Dataset) else (X,)
-        if with_std and any(var.dtype.kind in "mM" for var in variables):
+        if with_std and isinstance(X, xr.DataArray) and X.dtype.kind in "mM":
             msg = (
                 "StandardScaler cannot compute standard deviation for datetime or "
                 "timedelta data. Use with_std=False or select numerical variables."
@@ -149,19 +149,30 @@ class StandardScaler:
             raise TypeError(msg)
         X = to_device(X)
 
+        def statistic_for(stat: xr.DataArray, source: xr.DataArray) -> xr.DataArray:
+            """Match a host statistic to the backend of its input variable."""
+            data = source.data
+            lazy = isinstance(data, da.Array)
+            meta = data._meta if lazy else data
+            if hasattr(meta, "__cuda_array_interface__"):
+                return to_device(stat, lazy=lazy)
+            return stat
+
         def on_input_backend(
             stats: xr.DataArray | xr.Dataset,
         ) -> xr.DataArray | xr.Dataset:
-            """Upload statistics on demand for variables backed by Dask."""
+            """Keep each statistic on the backend used by its input variable."""
             if isinstance(stats, xr.Dataset):
-                return stats.map(
-                    lambda var: to_device(
-                        var, lazy=isinstance(X[var.name].data, da.Array)
-                    ),
-                    keep_attrs=True,
+                assert isinstance(X, xr.Dataset), "Expected Dataset input."
+                return stats.copy(
+                    deep=False,
+                    data={
+                        name: statistic_for(var, X[name]).data
+                        for name, var in stats.data_vars.items()
+                    },
                 )
-            lazy = isinstance(X, xr.DataArray) and isinstance(X.data, da.Array)
-            return to_device(stats, lazy=lazy)
+            assert isinstance(X, xr.DataArray), "Expected DataArray input."
+            return statistic_for(stats, X)
 
         self._with_std = with_std
         self._std = None
