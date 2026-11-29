@@ -10,6 +10,7 @@ from dask.array.lib.stride_tricks import sliding_window_view as sliding_window_v
 from numpy.lib.stride_tricks import sliding_window_view as sliding_window_view_np
 
 import svdrom.config as config
+from svdrom._backend import to_device, to_host
 from svdrom.logger import setup_logger
 
 logger = setup_logger("Preprocessing", "preprocessing.log")
@@ -105,7 +106,7 @@ class StandardScaler:
         X: xr.Dataset | xr.DataArray,
         dim: str = "time",
         with_std: bool = False,
-    ):
+    ) -> xr.Dataset | xr.DataArray:
         """Scales the input xarray Dataset or DataArray by removing
         the mean and optionally dividing by the standard deviation.
 
@@ -126,24 +127,70 @@ class StandardScaler:
         ----
         The mean and standard deviation are computed eagerly and stored as NumPy-backed
         xarray objects. The returned xarray object is Dask-backed and lazy if the input
-        is Dask-backed.
+        is Dask-backed. With CuPy selected, variables with unsupported dtypes use
+        the CPU and follow the same reduction rules as under NumPy.
+        Standalone datetime or timedelta data arrays support mean removal only.
+        Dataset reductions follow Xarray's dtype selection.
         """
+        return to_host(self._scale(X, dim=dim, with_std=with_std))
+
+    def _scale(
+        self,
+        X: xr.Dataset | xr.DataArray,
+        dim: str = "time",
+        with_std: bool = False,
+    ) -> xr.Dataset | xr.DataArray:
+        """Scale on the selected backend, keeping private POD intermediates there."""
+        if with_std and isinstance(X, xr.DataArray) and X.dtype.kind in "mM":
+            msg = (
+                "StandardScaler cannot compute standard deviation for datetime or "
+                "timedelta data. Use with_std=False or select numerical variables."
+            )
+            raise TypeError(msg)
+        X = to_device(X)
+
+        def statistic_for(stat: xr.DataArray, source: xr.DataArray) -> xr.DataArray:
+            """Match a host statistic to the backend of its input variable."""
+            data = source.data
+            lazy = isinstance(data, da.Array)
+            meta = data._meta if lazy else data
+            if hasattr(meta, "__cuda_array_interface__"):
+                return to_device(stat, lazy=lazy)
+            return stat
+
+        def on_input_backend(
+            stats: xr.DataArray | xr.Dataset,
+        ) -> xr.DataArray | xr.Dataset:
+            """Keep each statistic on the backend used by its input variable."""
+            if isinstance(stats, xr.Dataset):
+                assert isinstance(X, xr.Dataset), "Expected Dataset input."
+                return stats.copy(
+                    deep=False,
+                    data={
+                        name: statistic_for(var, X[name]).data
+                        for name, var in stats.data_vars.items()
+                    },
+                )
+            assert isinstance(X, xr.DataArray), "Expected DataArray input."
+            return statistic_for(stats, X)
+
         self._with_std = with_std
+        self._std = None
         self._mean = X.mean(dim=dim)
         msg = f"Computing mean along dimension {dim}..."
         logger.info(msg)
-        self._mean = self._mean.compute()
+        self._mean = to_host(self._mean).compute()
         msg = "Finished computing mean."
         logger.info(msg)
         if self._with_std:
             self._std = X.std(dim=dim)
             msg = f"Computing std along dimension {dim}..."
             logger.info(msg)
-            self._std = self._std.compute()
+            self._std = to_host(self._std).compute()
             msg = "Finished computing std."
             logger.info(msg)
-            return (X - self._mean) / self._std
-        return X - self._mean
+            return (X - on_input_backend(self._mean)) / on_input_backend(self._std)
+        return X - on_input_backend(self._mean)
 
 
 def hankel_preprocessing(X: xr.DataArray, d: int = 2) -> xr.DataArray:
