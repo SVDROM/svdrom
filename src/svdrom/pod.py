@@ -428,8 +428,10 @@ class POD(TruncatedSVD):
         energy_denominator = self._s**2
         energy_denominator[energy_denominator == 0] = np.inf
         coefficients = self._time_coeffs
-        if isinstance(C_prime.data, da.Array):
-            coefficients = coefficients.chunk()
+        if isinstance(C_prime.data, da.Array) and not isinstance(
+            coefficients.data, da.Array
+        ):
+            coefficients = coefficients.chunk("auto")
         chi = (C_prime @ to_device(coefficients).T) / (
             self._scale_factor
             * to_device(energy_denominator, lazy=isinstance(C_prime.data, da.Array))
@@ -498,7 +500,7 @@ class POD(TruncatedSVD):
         if (not compute or isinstance(X.data, da.Array)) and not isinstance(
             modes.data, da.Array
         ):
-            modes = modes.chunk()
+            modes = modes.chunk("auto")
         result = to_host(to_device(modes).conj().T @ X)
         return result.compute() if compute else result
 
