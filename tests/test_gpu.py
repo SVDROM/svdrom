@@ -29,7 +29,9 @@ def _cuda_device() -> Iterator[None]:
     if not available:
         pytest.skip("CuPy is installed but no CUDA device is available.")
     original = dict(config._editable_config)
-    with dask.config.set({"array.backend": "numpy", "scheduler": "synchronous"}):
+    with dask.config.set(
+        {"array.backend": "numpy", "scheduler": "threads", "num_workers": 2}
+    ):
         yield
     config._editable_config.clear()
     config._editable_config.update(original)
@@ -395,6 +397,78 @@ def test_scaler_preserves_cpu_behaviour_for_mixed_dataset(
     assert isinstance(
         actual.air.data, da.Array if chunked else np.ndarray
     ), "Expected the scaler to preserve eager and lazy numerical output types."
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+def test_scaler_centres_numeric_objects_on_cpu(chunked: bool) -> None:
+    """Floating statistics for object arrays stay on the CPU with their inputs."""
+    source = xr.DataArray(np.array([1, 2, 3], dtype=object), dims="time")
+    if chunked:
+        source = source.chunk({"time": 2})
+    expected = StandardScaler()(source).compute()
+    with dask.config.set({"array.backend": "cupy"}):
+        actual = StandardScaler()(source)
+    assert isinstance(
+        actual.data, da.Array if chunked else np.ndarray
+    ), "Expected the same output laziness as on the CPU."
+    np.testing.assert_allclose(
+        actual.compute().data.astype(float),
+        expected.data.astype(float),
+        err_msg="Expected object data to centre correctly with CuPy selected.",
+    )
+
+
+@pytest.mark.parametrize("projection", ["svd", "pod", "extended_pod"])
+def test_gpu_projection_chunks_eager_factors(projection: str) -> None:
+    """A projection can use host factors larger than the test GPU pool budget."""
+    shared, rank = 2**17, 16
+    factors = np.ones((rank, shared), dtype="float32")
+    values = xr.DataArray(
+        da.ones((1, shared), chunks=(1, 2048), dtype="float32"),
+        dims=("space", "time"),
+    )
+    coefficients = xr.DataArray(
+        factors, dims=("components", "time"), coords={"components": np.arange(rank)}
+    )
+    pool = cp.get_default_memory_pool()
+    previous_limit = pool.get_limit()
+    budget = 4 * 2**20
+    assert factors.nbytes > budget, "Expected a factor larger than the test budget."
+    pool.free_all_blocks()
+    pool.set_limit(size=budget)
+    try:
+        with dask.config.set({"array.backend": "cupy", "array.chunk-size": "128 KiB"}):
+            if projection == "svd":
+                svd = TruncatedSVD(rank)
+                svd._v = coefficients
+                actual = svd.transform(values)
+            else:
+                pod = POD(rank, remove_mean=False)
+                pod._scale_factor = 1.0
+                if projection == "pod":
+                    pod._u = coefficients.rename(time="space").T
+                    snapshots = xr.DataArray(values.data.T, dims=("space", "time"))
+                    lazy = pod.transform(snapshots, compute=False)
+                else:
+                    pod._time_coeffs = coefficients
+                    pod._s = np.ones(rank, dtype="float32")
+                    lazy = pod.extended_pod(values, remove_mean=False, compute=False)
+                assert isinstance(
+                    lazy.data, da.Array
+                ), "Expected a deferred projection."
+        if projection != "svd":
+            # Compute after the backend context to check that the graph captured it.
+            actual = lazy.compute()
+    finally:
+        pool.set_limit(size=previous_limit)
+    assert isinstance(
+        actual.data, np.ndarray
+    ), "Expected CPU-backed projection results."
+    np.testing.assert_array_equal(
+        actual.data,
+        np.full(actual.shape, shared),
+        err_msg="Expected the full dot product.",
+    )
 
 
 def test_cupy_config_and_numpy_dmd_handoff() -> None:

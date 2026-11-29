@@ -115,6 +115,23 @@ def test_standard_scaler_rejects_standard_deviation_for_dates(dtype: str) -> Non
         StandardScaler()(source, with_std=True)
 
 
+def test_standard_scaler_follows_xarray_datetime_selection() -> None:
+    """Use the installed Xarray's reduction rules for temporal Dataset variables."""
+    source = xr.Dataset(
+        {
+            "temperature": ("time", [1.0, 2.0, 3.0]),
+            "observed_at": ("time", np.datetime64("2020-01-01") + np.arange(3)),
+        }
+    )
+    try:
+        expected = (source - source.mean("time")) / source.std("time")
+    except TypeError as error:
+        with pytest.raises(type(error)):
+            StandardScaler()(source, with_std=True)
+    else:
+        xr.testing.assert_identical(StandardScaler()(source, with_std=True), expected)
+
+
 @pytest.mark.parametrize("generator", [data_generator, signal_generator])
 @pytest.mark.parametrize("d", [2, 3])
 def test_hankel_preprocessing(generator: DataGenerator | SignalGenerator, d: int):
