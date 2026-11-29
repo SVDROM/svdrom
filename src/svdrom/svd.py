@@ -470,7 +470,8 @@ class TruncatedSVD(DecompositionModel):
         try:
             msg = "Computing transformation..."
             logger.info(msg)
-            X_da_transformed = X_da.dot(to_device(self._v.data).T)
+            vectors = to_device(self._v.data, lazy=isinstance(X_da, da.Array))
+            X_da_transformed = X_da.dot(vectors.T)
             X_da_transformed = to_host(X_da_transformed).compute()
             msg = "Done."
             logger.info(msg)
