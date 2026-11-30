@@ -1509,7 +1509,7 @@ resolution-markers = [
 ]
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" } },
-    { name = "numpy-groupies", version = "0.14.3", source = { registry = "https://pypi.org/simple" } },
+    { name = "numpy-groupies", version = "0.11.3", source = { registry = "https://pypi.org/simple" } },
     { name = "packaging" },
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" } },
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" } },
@@ -3830,7 +3830,7 @@ wheels = [
 
 [[package]]
 name = "numpy-groupies"
-version = "0.14.3"
+version = "0.11.3"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version < '3.11' and platform_machine == 'ARM64' and sys_platform == 'win32'",
@@ -3839,9 +3839,9 @@ resolution-markers = [
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" } },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9a/85/959b4d0d607edab10563cfbe4369480ef9ff360440f4afc46da234eb0e77/numpy_groupies-0.14.3.tar.gz", hash = "sha256:2ce4269b6065ac02445435d70a161b783a96928460558e05620c5664e9c4142a", size = 367838, upload-time = "2026-10-21T12:22:52.536Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/ff/0559b586423d9a59feac52c2261501106dcd61e45214862de5fbb03b78cb/numpy_groupies-0.11.3.tar.gz", hash = "sha256:aed4afdad55e856b9e737fe4b4673c77e47c2f887c3663a18baaa200407c23e0", size = 159159, upload-time = "2025-05-22T11:47:58.364Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/80/89/d237eec45a244638be6fee00fb851779596ff0e94d1983d22a9c5d412f33/numpy_groupies-0.14.3-py3-none-any.whl", hash = "sha256:90cfdbc0da0035a3b5ad2a1c1943927c6c333043839f9ee2990da23ccecd98ee", size = 178042, upload-time = "2026-10-21T12:22:50.977Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/e0/760e73c111193db5ca37712a148e4807d1b0c60302ab31e4ada6528ca34d/numpy_groupies-0.11.3-py3-none-any.whl", hash = "sha256:d4065dd5d56fda941ad5a7c80a7f80b49f671ed148aaa3e243a0e4caa71adcb3", size = 40784, upload-time = "2025-05-22T11:47:56.997Z" },
 ]
 
 [[package]]
