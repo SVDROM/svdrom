@@ -3,6 +3,8 @@ of the OptDMD class, to raise coverage of the dmd module above 80%."""
 
 from __future__ import annotations
 
+from inspect import Signature
+
 import dask
 import dask.array as da
 import numpy as np
@@ -107,6 +109,32 @@ def test_check_inputs_unsorted_time(svd_results):
     v = v.isel(time=slice(None, None, -1))
     with pytest.raises(ValueError, match="not\n?.*sorted|sorted"):
         OptDMD().fit(u, s, v)
+
+
+def test_fit_with_published_pydmd_options(
+    monkeypatch: pytest.MonkeyPatch,
+    svd_results: tuple[xr.DataArray, np.ndarray, xr.DataArray],
+) -> None:
+    """A PyDMD build without development kwargs can still fit the basic model."""
+    monkeypatch.setattr("svdrom.dmd.signature", lambda _: Signature())
+    solver = OptDMD().fit(*svd_results)
+    assert solver.solver is not None, "Expected the basic model to fit successfully."
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "option"),
+    [({"parallel_bagging": True}, "parallel_bagging"), ({"seed": 1234}, "seed")],
+)
+def test_fit_with_unsupported_pydmd_options(
+    monkeypatch: pytest.MonkeyPatch,
+    svd_results: tuple[xr.DataArray, np.ndarray, xr.DataArray],
+    kwargs: dict[str, int | bool],
+    option: str,
+) -> None:
+    """Explicit requests for development-only options get an installation hint."""
+    monkeypatch.setattr("svdrom.dmd.signature", lambda _: Signature())
+    with pytest.raises(RuntimeError, match=f"{option} requires a PyDMD build"):
+        OptDMD(num_trials=2, **kwargs).fit(*svd_results)
 
 
 def _add_hankel_coord(u, values):

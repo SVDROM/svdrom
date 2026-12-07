@@ -16,7 +16,7 @@ uv pip install .
 
 You can install additional optional dependencies specified under `project.optional-dependencies` in `pyproject.toml`. The available extras are:
 
-- `weather`: dependencies for weather and climate analysis (Cartopy, WeatherBench2, properscoring).
+- `weather`: dependencies for weather and climate analysis (Cartopy, gcsfs, properscoring).
 - `dev`: development and testing dependencies (pytest, pre-commit).
 - `docs`: documentation build dependencies (Sphinx, MyST-Parser).
 
@@ -37,3 +37,23 @@ You can combine multiple extras in a single command:
 ```bash
 uv pip install ".[dev,weather]"
 ```
+
+## Features that use unreleased upstream code
+
+- Standard OptDMD (including sequential, unseeded bagging) works with the
+  PyDMD release on PyPI. To use parallel or seeded bagging, install the
+  pinned PyDMD development build into the same environment:
+
+  ```bash
+  uv pip install "pydmd @ git+https://github.com/PyDMD/PyDMD.git@3e3f7f91125b02688328eb312f7576630c530d15"
+  ```
+
+- `compute_energy_spectrum()` uses WeatherBench2, which is not published to
+  PyPI and is not installed by the `weather` extra. Install it separately:
+
+  ```bash
+  uv pip install "weatherbench2 @ git+https://github.com/google-research/weatherbench2.git@8b55eb3680a4862565fdbffd26dec76201fdad2d"
+  ```
+
+When working in a source checkout, `uv sync --extra weather --group weatherbench`
+installs both pinned development dependencies and the weather extra.

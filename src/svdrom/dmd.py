@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import warnings
+from inspect import signature
 from typing import Literal, cast
 
 import dask
@@ -621,14 +622,26 @@ class OptDMD(DecompositionModel):
             self._hankel_d = len(np.unique(u[config.get("hankel_coord_name")].values))
             self._hankel_time_mapping = v.attrs[config.get("hankel_time_mapping_attr")]
 
+        supported_options = signature(BOPDMD).parameters
+        for option, value, default in (
+            ("parallel_bagging", self._parallel_bagging, False),
+            ("seed", self._seed, None),
+        ):
+            if option in supported_options:
+                kwargs[option] = value
+            elif value != default:
+                msg = (
+                    f"{option} requires a PyDMD build that supports it. "
+                    "See the SVDROM installation guide for the development build."
+                )
+                raise RuntimeError(msg)
+
         bopdmd = BOPDMD(
             svd_rank=self._n_components,
             use_proj=True,
             proj_basis=u.data,
             num_trials=self._num_trials,
             trial_size=self._trial_size,
-            parallel_bagging=self._parallel_bagging,
-            seed=self._seed,
             **kwargs,
         )  # type: ignore[call-arg]
         t_fit, _ = self._generate_fit_time_vector(v)
