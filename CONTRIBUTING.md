@@ -113,6 +113,30 @@ Notes:
 
 [nektos-act]: https://nektosact.com/installation/gh.html
 
+# Releases
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) in squash
+merge titles (for example, `fix: handle empty inputs` or `feat: add a solver`).
+Release Please updates a release PR with `CHANGELOG.md` and the release
+manifest. After a maintainer reviews and merges it, Release Please creates a
+GitHub release and a `vMAJOR.MINOR.PATCH` tag. setuptools-scm derives the package
+version from that tag; don't bump versions in `pyproject.toml` or `uv.lock`.
+Builds from a Git checkout need the tags and history.
+
+Maintainer setup:
+
+- Add a repository Actions secret named `RELEASE_PLEASE_TOKEN`: a fine-grained
+  PAT scoped to `SVDROM/svdrom` with **Contents**, **Pull requests**, and
+  **Issues** set to **Read and write**. Use an automation account or another
+  identity distinct from the maintainer who will approve and merge release PRs.
+  Check any organization PAT approval and tag creation rules. Do not substitute
+  the default `GITHUB_TOKEN`: its release events do not start the CD workflow.
+- On TestPyPI, configure Trusted Publishing for owner `SVDROM`, repository
+  `svdrom`, workflow `cd.yml`, and GitHub environment `pypi`. Keep CD pointed at
+  TestPyPI until a clean release has been verified there. Before the first
+  upload, replace the existing direct Git dependencies in package metadata
+  with index-installable dependencies; TestPyPI rejects direct dependency URLs.
+
 # Dependency and security maintenance
 
 The Bot opens weekly dependency-bump PRs instead of Dependabot version updates. Three pieces handle known vulnerabilities:

@@ -48,6 +48,8 @@ jobs:
               lock = tomllib.loads(base64.b64decode(json.loads(response)["content"]).decode())
               versions = {}
               for package in lock["package"]:
+                  if "version" not in package:
+                      continue
                   versions.setdefault(package["name"], set()).add(Version(package["version"]))
               return versions
 
