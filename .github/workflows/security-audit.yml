@@ -27,13 +27,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           audit=(uv audit --locked --preview-features audit-command,json-output --output-format json)
-          # apache-beam (weather extra via weatherbench2) caps cryptography<49.
-          # Drop once apache-beam permits cryptography>=50.
-          audit+=(
-            --ignore GHSA-m2h6-j472-rp4c
-            --ignore GHSA-jwv3-5hgf-82ww
-            --ignore GHSA-g6cj-pr64-35w5
-          )
           # apache-beam caps pillow<13. Drop once it permits pillow>=13.
           audit+=(
             --ignore GHSA-22hg-r758-rrw9
