@@ -66,6 +66,9 @@ Changelog = "https://github.com/SVDROM/svdrom/releases"
 
 [tool.setuptools_scm]
 
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = ["-ra", "--showlocals", "--strict-markers", "--strict-config"]
