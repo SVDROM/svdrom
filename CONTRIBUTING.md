@@ -24,10 +24,10 @@ project in editable mode with the `dev` extras (pytest, pytest-cov,
 pre-commit, etc.).
 
 Some tests exercise optional weather-scoring functionality. To run the full
-test suite, include the `weather` extras as well:
+test suite, include the `weather` extra and the `weatherbench` dependency group:
 
 ```bash
-uv sync --extra dev --extra weather
+uv sync --extra dev --extra weather --group weatherbench
 ```
 
 # Post setup
@@ -50,8 +50,9 @@ Use pytest to run the unit checks:
 uv run pytest
 ```
 
-Without the optional `weather` extras, tests that require those dependencies are
-skipped.
+Tests that require the optional weather dependencies are skipped if those
+dependencies are not installed. The checkout's uv configuration selects the
+pinned PyDMD development revision for the parallel and seeded bagging tests.
 
 Give every assertion a descriptive message so failures are self-explanatory,
 e.g. `assert x.shape == y.shape, "Expected the shapes to match."`. For

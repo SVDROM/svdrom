@@ -3699,13 +3699,17 @@ wheels = [
 [[package]]
 name = "properscoring"
 version = "0.1"
-source = { git = "https://github.com/SVDROM/properscoring.git#f02b2c211ab4c7f18eb1242a9f0a728359e4c242" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "scipy", version = "1.18.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/38/ac/513d2c8653ab6bc66c4502372e6e4e20ce6a136cde4c1ba9908ec36e34c1/properscoring-0.1.tar.gz", hash = "sha256:b0cc4963cc218b728d6c5f77b3259c8f835ae00e32e82678cdf6936049b93961", size = 17848, upload-time = "2015-11-12T19:54:29.615Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0a/ff/51706ba1a029d0f2df0322543793d3bf1383de9dc567d23886144cb21bef/properscoring-0.1-py2.py3-none-any.whl", hash = "sha256:f84d5b06c13549d0171ce52ad7b45c6f5726ac44b733d24af5c60654cbb821dc", size = 23427, upload-time = "2015-11-12T19:54:24.578Z" },
 ]
 
 [[package]]
@@ -3885,7 +3889,7 @@ wheels = [
 [[package]]
 name = "pydmd"
 version = "2025.8.1.post45+git.3e3f7f91"
-source = { git = "https://github.com/PyDMD/PyDMD.git#3e3f7f91125b02688328eb312f7576630c530d15" }
+source = { git = "https://github.com/PyDMD/PyDMD.git?rev=3e3f7f91125b02688328eb312f7576630c530d15#3e3f7f91125b02688328eb312f7576630c530d15" }
 dependencies = [
     { name = "dask", extra = ["diagnostics", "distributed"] },
     { name = "h5netcdf" },
@@ -5048,6 +5052,10 @@ weather = [
     { name = "cartopy" },
     { name = "gcsfs" },
     { name = "properscoring" },
+]
+
+[package.dev-dependencies]
+weatherbench = [
     { name = "weatherbench2" },
 ]
 
@@ -5061,18 +5069,20 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'demos'" },
     { name = "myst-parser", marker = "extra == 'docs'" },
     { name = "pre-commit", marker = "extra == 'dev'" },
-    { name = "properscoring", marker = "extra == 'weather'", git = "https://github.com/SVDROM/properscoring.git" },
-    { name = "pydmd", git = "https://github.com/PyDMD/PyDMD.git" },
+    { name = "properscoring", marker = "extra == 'weather'", specifier = ">=0.1" },
+    { name = "pydmd", git = "https://github.com/PyDMD/PyDMD.git?rev=3e3f7f91125b02688328eb312f7576630c530d15" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=3" },
     { name = "pytest-dependency", marker = "extra == 'dev'" },
     { name = "scipy", marker = "extra == 'demos'" },
     { name = "sphinx", marker = "extra == 'docs'" },
-    { name = "weatherbench2", marker = "extra == 'weather'", git = "https://github.com/google-research/weatherbench2.git" },
     { name = "xarray", extras = ["complete"] },
     { name = "zarr", specifier = "<=3.1.0" },
 ]
 provides-extras = ["dev", "weather", "demos", "docs"]
+
+[package.metadata.requires-dev]
+weatherbench = [{ name = "weatherbench2", git = "https://github.com/google-research/weatherbench2.git?rev=8b55eb3680a4862565fdbffd26dec76201fdad2d" }]
 
 [[package]]
 name = "tblib"
@@ -5299,7 +5309,7 @@ wheels = [
 [[package]]
 name = "weatherbench2"
 version = "0.2.1"
-source = { git = "https://github.com/google-research/weatherbench2.git#8b55eb3680a4862565fdbffd26dec76201fdad2d" }
+source = { git = "https://github.com/google-research/weatherbench2.git?rev=8b55eb3680a4862565fdbffd26dec76201fdad2d#8b55eb3680a4862565fdbffd26dec76201fdad2d" }
 dependencies = [
     { name = "apache-beam" },
     { name = "cftime" },

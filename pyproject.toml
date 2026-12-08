@@ -31,7 +31,7 @@ dependencies = [
   "zarr<=3.1.0",
   "dask[complete]",
   "xarray[complete]",
-  "pydmd @ git+https://github.com/PyDMD/PyDMD.git",
+  "pydmd>=2025.8.1",
 ]
 
 [project.optional-dependencies]
@@ -44,8 +44,7 @@ dev = [
 weather = [
   "cartopy >= 0.24.1",
   "gcsfs",
-  "weatherbench2 @ git+https://github.com/google-research/weatherbench2.git",
-  "properscoring @ git+https://github.com/SVDROM/properscoring.git",
+  "properscoring>=0.1",
 ]
 demos = [
   "jupyter",
@@ -57,6 +56,14 @@ docs = [
   "sphinx",
   "myst-parser",
 ]
+
+[dependency-groups]
+weatherbench = [
+  "weatherbench2 @ git+https://github.com/google-research/weatherbench2.git@8b55eb3680a4862565fdbffd26dec76201fdad2d",
+]
+
+[tool.uv.sources]
+pydmd = { git = "https://github.com/PyDMD/PyDMD.git", rev = "3e3f7f91125b02688328eb312f7576630c530d15" }
 
 [project.urls]
 Homepage = "https://github.com/SVDROM/svdrom"
@@ -77,6 +84,7 @@ filterwarnings = [
   "error",
   "ignore::UserWarning:pydmd",
   "ignore::PendingDeprecationWarning:weatherbench2",
+  'ignore:invalid escape sequence:SyntaxWarning:.*[/\\]properscoring[/\\].*',
 ]
 log_cli_level = "INFO"
 testpaths = [
