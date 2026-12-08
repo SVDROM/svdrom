@@ -27,13 +27,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           audit=(uv audit --locked --preview-features audit-command,json-output --output-format json)
-          # apache-beam (weather extra via weatherbench2) caps cryptography<49.
-          # Drop once apache-beam permits cryptography>=50.
-          audit+=(
-            --ignore GHSA-m2h6-j472-rp4c
-            --ignore GHSA-jwv3-5hgf-82ww
-            --ignore GHSA-g6cj-pr64-35w5
-          )
           # apache-beam caps pillow<13. Drop once it permits pillow>=13.
           audit+=(
             --ignore GHSA-22hg-r758-rrw9
@@ -80,7 +73,7 @@ jobs:
             --ignore GHSA-9v9v-9qvf-h2hj
             --ignore GHSA-xvh5-g6gv-559v
           )
-          # Fixed filelock>=4.2.1, dnspython>=2.9, tornado>=6.6 need Python>=3.11;
+          # Fixed filelock>=4.2.1 (and >=4.3.0), dnspython>=2.9, tornado>=6.6 need Python>=3.11;
           # soupsieve>=3.0.2 needs Python>=3.11.5. The Python 3.10 (and, for
           # soupsieve, Python 3.11.0-3.11.4) lock splits are affected.
           # Drop when upstream backports fixes or we drop Python<3.11.5 support.
@@ -111,6 +104,33 @@ jobs:
             --ignore GHSA-7g44-g9rc-x53w
             --ignore GHSA-6655-6qjp-jx7x
             --ignore GHSA-5cjw-f85j-cv6r
+            --ignore GHSA-fmp2-7mgr-gp5h
+            --ignore GHSA-6w8w-m5rc-xhvp
+            --ignore GHSA-8gxc-gmm5-cjc4
+            --ignore GHSA-q5j8-xrw5-8mhf
+            --ignore GHSA-386w-3w6q-9c53
+            --ignore GHSA-c7vg-7rqj-fjhq
+            --ignore GHSA-5qxg-3g64-7g62
+            --ignore GHSA-f65c-c2qh-wf3m
+            --ignore GHSA-qhq2-c99f-cqjv
+            --ignore GHSA-vggp-mrgc-7g8j
+            --ignore GHSA-7mx6-8qvh-pvc4
+            --ignore GHSA-22wc-j8c9-7gxg
+            --ignore GHSA-jcqr-c9r9-vgjh
+            --ignore GHSA-h4mc-mqxc-5vrm
+            --ignore GHSA-qg3h-xpfc-449f
+            --ignore GHSA-v72p-9mx4-gh3c
+            --ignore GHSA-cx2x-xp53-fq3w
+            --ignore GHSA-fff3-xpx8-wvvv
+            --ignore GHSA-f37p-fqrx-f498
+            --ignore GHSA-x3f4-g3q6-f985
+            --ignore GHSA-gqj6-5294-r46r
+            --ignore GHSA-jw9g-h6rh-jp8v
+            --ignore GHSA-8f2v-28m2-26xx
+            --ignore GHSA-j77v-qg7h-37qr
+            --ignore GHSA-6hxh-7x44-pwfg
+            --ignore GHSA-57mc-wxv7-332q
+            --ignore GHSA-hjx8-83j4-9x3q
           )
           if [[ "$EVENT_NAME" != pull_request ]]; then
             "${audit[@]}"
