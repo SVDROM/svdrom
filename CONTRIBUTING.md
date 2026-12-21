@@ -53,6 +53,10 @@ uv run pytest
 Without the optional `weather` extras, tests that require those dependencies are
 skipped.
 
+Give every assertion a descriptive message so failures are self-explanatory,
+e.g. `assert x.shape == y.shape, "Expected the shapes to match."`. For
+`np.testing` helpers, pass `err_msg="Expected ..."`.
+
 # Coverage
 
 Use pytest-cov to generate coverage reports:
@@ -108,22 +112,45 @@ Notes:
 
 [nektos-act]: https://nektosact.com/installation/gh.html
 
+# Releases
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) in squash
+merge titles (for example, `fix: handle empty inputs` or `feat: add a solver`).
+Release Please updates a release PR with `CHANGELOG.md` and the release
+manifest. After a maintainer reviews and merges it, Release Please creates a
+GitHub release and a `vMAJOR.MINOR.PATCH` tag. setuptools-scm derives the package
+version from that tag; don't bump versions in `pyproject.toml` or `uv.lock`.
+Builds from a Git checkout need the tags and history.
+
+Maintainer setup:
+
+- Add a repository Actions secret named `RELEASE_PLEASE_TOKEN`: a fine-grained
+  PAT scoped to `SVDROM/svdrom` with **Contents**, **Pull requests**, and
+  **Issues** set to **Read and write**. Use an automation account or another
+  identity distinct from the maintainer who will approve and merge release PRs.
+  Check any organization PAT approval and tag creation rules. Do not substitute
+  the default `GITHUB_TOKEN`: its release events do not start the CD workflow.
+- On TestPyPI, configure Trusted Publishing for owner `SVDROM`, repository
+  `svdrom`, workflow `cd.yml`, and GitHub environment `pypi`. Keep CD pointed at
+  TestPyPI until a clean release has been verified there. Before the first
+  upload, replace the existing direct Git dependencies in package metadata
+  with index-installable dependencies; TestPyPI rejects direct dependency URLs.
+
 # Dependency and security maintenance
 
-Dependencies are kept current and free of known vulnerabilities by three pieces that work together.
+The Bot opens weekly dependency-bump PRs instead of Dependabot version updates. Three pieces handle known vulnerabilities:
 
-1. **Dependabot** (`.github/dependabot.yml`) opens PRs every Monday at 05:00 UTC that bump outdated `uv` dependencies and GitHub Actions, whether or not they are vulnerable. Minor and patch bumps are grouped into one PR. Major `cryptography` bumps are ignored: `apache-beam` (pulled in by the `weather` extra via `weatherbench2`) caps it, and resolving a major bump downgrades `apache-beam` and `pyarrow` and brings back known vulnerabilities.
-2. **Security audit** (`.github/workflows/security-audit.yml`) runs `uv audit` against `uv.lock` every Monday at 07:23 UTC (off the hour, since GitHub may drop scheduled runs at the start of busy hours), on manual dispatch, and on PRs that change `uv.lock`, `pyproject.toml` or the workflow itself. Advisories that can't be fixed yet because of an upstream cap are skipped with commented `--ignore` flags. Remove them once the cap is lifted.
+1. **Dependabot** is a security backstop. Keep the dependency graph, Dependabot alerts, Dependabot security updates, and grouped security updates enabled in the repository's security settings. No `.github/dependabot.yml` is needed; the grouping setting combines eligible security fixes per package ecosystem. `.github/workflows/dependabot-auto-merge.yml` only handles PRs opened by Dependabot that have its security-update footer. It compares every package version in the base and head `uv.lock` and does not enable squash auto-merge for updates marked as major. Potential downgrades and major `cryptography` bumps found in the lock disable auto-merge and are flagged in a PR comment. Review major `cryptography` bumps manually: `apache-beam` (pulled in by the `weather` extra via `weatherbench2`) caps it, and resolving a major bump can downgrade `apache-beam` and `pyarrow` and bring back known vulnerabilities (see #97). A maintainer still approves each PR manually; it then merges automatically once required checks pass. Actions does not approve PRs, so the "Allow GitHub Actions to create and approve pull requests" setting is not needed.
+2. **Security audit** (`.github/workflows/security-audit.yml`) runs `uv audit` against `uv.lock` every Monday at 07:23 UTC (off the hour, since GitHub may drop scheduled runs at the start of busy hours), on manual dispatch, and on PRs that change `uv.lock`, `pyproject.toml` or the workflow itself. PR checks fail only on newly introduced advisory IDs, comparing head and base locks with the same ignore list and printing new and pre-existing IDs. Scheduled and manual audits on `main` remain strict full audits. Advisories that can't be fixed yet because of an upstream cap or Python compatibility are skipped with commented `--ignore` flags explaining when to remove them.
 3. **Devin Automation** ("Remediate failed uv audit on SVDROM/svdrom main") starts a [Devin](https://devin.ai) session when the audit job fails on `main`. Failures on PR branches don't trigger it. The session:
-   - skips advisories already covered by an open PR, including Dependabot's;
-   - bumps the affected packages in `uv.lock` only, without raising floors in `pyproject.toml`;
+   - handles only what Dependabot can't: capped or unresolvable advisories and ignores, skipping advisories already covered by an open PR;
+   - keeps a single rolling PR on branch `devin/uv-audit-remediation`, updating it if open instead of opening a new one;
+   - changes `uv.lock` only for package bumps, without raising floors in `pyproject.toml`;
    - adds commented `--ignore` flags for advisories blocked by an upstream cap or with no fixed release;
    - checks the `uv.lock` diff for downgrades;
-   - runs the tests, pre-commit and the audit, then opens a `devin/...` PR for review.
+   - runs the tests, pre-commit and the audit, then opens or updates the rolling PR for review.
 
    It never merges, runs at most twice a week, and posts its final report to Slack, including when it can't open a PR.
-
-Dependabot runs two hours before the audit so that its PR already exists and the automation doesn't duplicate it.
 
 When reviewing dependency PRs, check the `uv.lock` diff for downgrades, not just the CI result. If you change the remediation rules above, update the automation's prompt to match.
 
