@@ -12,6 +12,12 @@ source .venv/bin/activate
 uv pip install .
 ```
 
+## Upgrading: saved OptDMD models
+
+SVD-ROM now uses a vendored copy of PyDMD. `OptDMD` models pickled with the old
+external `pydmd` dependency cannot be loaded by the upgraded installation.
+Refit them from the original training data after upgrading, then save them again.
+
 ## Optional dependencies
 
 You can install additional optional dependencies specified under `project.optional-dependencies` in `pyproject.toml`. The available extras are:
