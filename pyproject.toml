@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=61", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "svdrom"
-version = "0.1.0"
+dynamic = ["version"]
 authors = [
   { name = "David Salvador-Jasin", email = "svd.rom.oss@gmail.com" },
   { name = "Robert Vava"},
@@ -63,6 +63,11 @@ Homepage = "https://github.com/SVDROM/svdrom"
 "Bug Tracker" = "https://github.com/SVDROM/svdrom/issues"
 Discussions = "https://github.com/SVDROM/svdrom/discussions"
 Changelog = "https://github.com/SVDROM/svdrom/releases"
+
+[tool.setuptools_scm]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
