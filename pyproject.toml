@@ -83,6 +83,7 @@ filterwarnings = [
   "ignore::UserWarning:svdrom._vendor.pydmd",
   "ignore::PendingDeprecationWarning:weatherbench2",
   'ignore:invalid escape sequence:SyntaxWarning:.*[/\\]properscoring[/\\].*',
+  'ignore:invalid escape sequence:DeprecationWarning:.*[/\\]properscoring[/\\].*',
 ]
 log_cli_level = "INFO"
 testpaths = [
