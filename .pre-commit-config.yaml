@@ -41,7 +41,7 @@ repos:
           - numpy==2.2.6; python_version < '3.11'
           - numpy==2.4.6; python_version >= '3.11'
           - xarray==2025.6.1; python_version < '3.11'
-          - xarray==2026.7.0; python_version >= '3.11'
+          - xarray==2026.9.0; python_version >= '3.11'
           - pytest
           - dask
           - zarr<=3.1.0
