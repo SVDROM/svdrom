@@ -42,7 +42,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install package
-        run: uv sync --locked --extra dev --extra weather
+        run: uv sync --locked --extra dev --extra weather --group weatherbench
 
       - name: Test package
         run: >-

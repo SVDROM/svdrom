@@ -24,10 +24,10 @@ project in editable mode with the `dev` extras (pytest, pytest-cov,
 pre-commit, etc.).
 
 Some tests exercise optional weather-scoring functionality. To run the full
-test suite, include the `weather` extras as well:
+test suite, include the `weather` extra and the `weatherbench` dependency group:
 
 ```bash
-uv sync --extra dev --extra weather
+uv sync --extra dev --extra weather --group weatherbench
 ```
 
 # Post setup
@@ -50,8 +50,8 @@ Use pytest to run the unit checks:
 uv run pytest
 ```
 
-Without the optional `weather` extras, tests that require those dependencies are
-skipped.
+Tests that require the optional weather dependencies are skipped if those
+dependencies are not installed.
 
 Give every assertion a descriptive message so failures are self-explanatory,
 e.g. `assert x.shape == y.shape, "Expected the shapes to match."`. For
@@ -140,7 +140,7 @@ Maintainer setup:
 
 The Bot opens weekly dependency-bump PRs instead of Dependabot version updates. Three pieces handle known vulnerabilities:
 
-1. **Dependabot** is a security backstop. Keep the dependency graph, Dependabot alerts, Dependabot security updates, and grouped security updates enabled in the repository's security settings. No `.github/dependabot.yml` is needed; the grouping setting combines eligible security fixes per package ecosystem. `.github/workflows/dependabot-auto-merge.yml` only handles PRs opened by Dependabot that have its security-update footer. It compares every package version in the base and head `uv.lock` and does not enable squash auto-merge for updates marked as major. Potential downgrades and major `cryptography` bumps found in the lock disable auto-merge and are flagged in a PR comment. Review major `cryptography` bumps manually: `apache-beam` (pulled in by the `weather` extra via `weatherbench2`) caps it, and resolving a major bump can downgrade `apache-beam` and `pyarrow` and bring back known vulnerabilities (see #97). A maintainer still approves each PR manually; it then merges automatically once required checks pass. Actions does not approve PRs, so the "Allow GitHub Actions to create and approve pull requests" setting is not needed.
+1. **Dependabot** is a security backstop. Keep the dependency graph, Dependabot alerts, Dependabot security updates, and grouped security updates enabled in the repository's security settings. No `.github/dependabot.yml` is needed; the grouping setting combines eligible security fixes per package ecosystem. `.github/workflows/dependabot-auto-merge.yml` only handles PRs opened by Dependabot that have its security-update footer. It compares every package version in the base and head `uv.lock` and does not enable squash auto-merge for updates marked as major. Potential downgrades and major `cryptography` bumps found in the lock disable auto-merge and are flagged in a PR comment. Review major `cryptography` bumps manually: `apache-beam` (pulled in by the `weatherbench` dependency group via `weatherbench2`) caps it, and resolving a major bump can downgrade `apache-beam` and `pyarrow` and bring back known vulnerabilities (see #97). A maintainer still approves each PR manually; it then merges automatically once required checks pass. Actions does not approve PRs, so the "Allow GitHub Actions to create and approve pull requests" setting is not needed.
 2. **Security audit** (`.github/workflows/security-audit.yml`) runs `uv audit` against `uv.lock` every Monday at 07:23 UTC (off the hour, since GitHub may drop scheduled runs at the start of busy hours), on manual dispatch, and on PRs that change `uv.lock`, `pyproject.toml` or the workflow itself. PR checks fail only on newly introduced advisory IDs, comparing head and base locks with the same ignore list and printing new and pre-existing IDs. Scheduled and manual audits on `main` remain strict full audits. Advisories that can't be fixed yet because of an upstream cap or Python compatibility are skipped with commented `--ignore` flags explaining when to remove them.
 3. **Devin Automation** ("Remediate failed uv audit on SVDROM/svdrom main") starts a [Devin](https://devin.ai) session when the audit job fails on `main`. Failures on PR branches don't trigger it. The session:
    - handles only what Dependabot can't: capped or unresolvable advisories and ignores, skipping advisories already covered by an open PR;
