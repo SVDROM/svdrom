@@ -92,6 +92,7 @@ testpaths = [
 
 [tool.coverage]
 run.source = ["svdrom"]
+run.omit = ["src/svdrom/_vendor/*"]
 port.exclude_lines = [
   'pragma: no cover',
   '\.\.\.',
