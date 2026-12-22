@@ -31,7 +31,8 @@ dependencies = [
   "zarr<=3.1.0",
   "dask[complete]",
   "xarray[complete]",
-  "pydmd @ git+https://github.com/PyDMD/PyDMD.git",
+  "scipy",
+  "matplotlib",
 ]
 
 [project.optional-dependencies]
@@ -44,8 +45,7 @@ dev = [
 weather = [
   "cartopy >= 0.24.1",
   "gcsfs",
-  "weatherbench2 @ git+https://github.com/google-research/weatherbench2.git",
-  "properscoring @ git+https://github.com/SVDROM/properscoring.git",
+  "properscoring>=0.1",
 ]
 demos = [
   "jupyter",
@@ -56,6 +56,11 @@ demos = [
 docs = [
   "sphinx",
   "myst-parser",
+]
+
+[dependency-groups]
+weatherbench = [
+  "weatherbench2 @ git+https://github.com/google-research/weatherbench2.git@8b55eb3680a4862565fdbffd26dec76201fdad2d",
 ]
 
 [project.urls]
@@ -75,8 +80,10 @@ addopts = ["-ra", "--showlocals", "--strict-markers", "--strict-config"]
 xfail_strict = true
 filterwarnings = [
   "error",
-  "ignore::UserWarning:pydmd",
+  "ignore::UserWarning:svdrom._vendor.pydmd",
   "ignore::PendingDeprecationWarning:weatherbench2",
+  'ignore:invalid escape sequence:SyntaxWarning:.*[/\\]properscoring[/\\].*',
+  'ignore:invalid escape sequence:DeprecationWarning:.*[/\\]properscoring[/\\].*',
 ]
 log_cli_level = "INFO"
 testpaths = [
@@ -85,6 +92,7 @@ testpaths = [
 
 [tool.coverage]
 run.source = ["svdrom"]
+run.omit = ["src/svdrom/_vendor/*"]
 port.exclude_lines = [
   'pragma: no cover',
   '\.\.\.',
@@ -101,8 +109,9 @@ disallow_incomplete_defs = false
 check_untyped_defs = true
 strict = false
 [[tool.mypy.overrides]]
-module = ["pydmd.*", "weatherbench2.*"]
+module = ["svdrom._vendor.pydmd.*", "weatherbench2.*"]
 ignore_missing_imports = true
+ignore_errors = true
 
 [[tool.mypy.overrides]]
 module = ["zarr.*"]
@@ -110,8 +119,11 @@ follow_imports = "skip"
 
 [tool.ruff]
 src = ["src"]
-exclude = []
+exclude = ["src/svdrom/_vendor"]
 line-length = 88  # how long you want lines to be
+
+[tool.setuptools.package-data]
+"svdrom._vendor.pydmd" = ["LICENSE", "NOTICE"]
 
 [tool.ruff.format]
 docstring-code-format = true  # code snippets in docstrings will be formatted
