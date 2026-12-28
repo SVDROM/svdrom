@@ -144,6 +144,15 @@ jobs:
             --ignore GHSA-jqc8-qjfv-5m6r
             --ignore CVE-2026-149205
           )
+          # sphinx and myst-parser cap docutils<0.22 on Python 3.10 and <0.23 on
+          # Python 3.11+. PR #151's docutils 0.23.1 bump downgrades Sphinx to 3.5.3
+          # and breaks docs. Drop once sphinx and myst-parser allow docutils>=0.23.1.
+          audit+=(
+            --ignore GHSA-c3cf-rq9c-2hg9
+            --ignore CVE-2026-144963
+            --ignore GHSA-v94f-35v7-v735
+            --ignore CVE-2026-144966
+          )
           if [[ "$EVENT_NAME" != pull_request ]]; then
             "${audit[@]}"
             exit 0
