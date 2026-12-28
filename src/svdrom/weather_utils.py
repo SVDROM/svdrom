@@ -352,8 +352,8 @@ def compute_energy_spectrum(
         )
     except ImportError as e:
         msg = (
-            "compute_energy_spectrum() requires the optional 'weather' dependencies. "
-            'Install them with: pip install "svdrom[weather]"'
+            "compute_energy_spectrum() requires WeatherBench2, which is not on PyPI. "
+            "See the SVDROM installation guide for the separate installation command."
         )
         raise ImportError(msg) from e
 
