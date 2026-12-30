@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 
 import numpy as np
@@ -262,6 +263,17 @@ def test_compute_energy_spectrum(data_generator):
     assert (
         "wavelength" in spectrum.coords
     ), "Expected wavelength to be a coordinate of spectrum."
+
+
+def test_compute_energy_spectrum_without_weatherbench(
+    monkeypatch: pytest.MonkeyPatch,
+    data_generator: Callable[..., tuple[xr.DataArray, xr.DataArray]],
+) -> None:
+    """The optional WeatherBench2 install is required only for the spectrum."""
+    monkeypatch.setitem(sys.modules, "weatherbench2.derived_variables", None)
+    prediction, _ = data_generator()
+    with pytest.raises(ImportError, match="WeatherBench2, which is not on PyPI"):
+        compute_energy_spectrum(prediction)
 
 
 @pytest.mark.parametrize("dims", [("latitude", "longitude"), "time", None])
