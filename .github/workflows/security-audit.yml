@@ -73,6 +73,12 @@ jobs:
             --ignore GHSA-9v9v-9qvf-h2hj
             --ignore GHSA-xvh5-g6gv-559v
           )
+          # Pillow has no fixed release for this advisory; apache-beam caps pillow<13.
+          # Drop once the lock can use a fixed release.
+          audit+=(
+            --ignore GHSA-rr9w-vmjp-9cg9
+            --ignore CVE-2026-137940
+          )
           # Fixed filelock>=4.2.1 (and >=4.3.0), dnspython>=2.9, tornado>=6.6 need Python>=3.11;
           # soupsieve>=3.0.2 needs Python>=3.11.5. The Python 3.10 (and, for
           # soupsieve, Python 3.11.0-3.11.4) lock splits are affected.
@@ -131,6 +137,21 @@ jobs:
             --ignore GHSA-6hxh-7x44-pwfg
             --ignore GHSA-57mc-wxv7-332q
             --ignore GHSA-hjx8-83j4-9x3q
+          )
+          # Fixed numcodecs releases require Python>=3.11. The Python 3.10 lock
+          # split is affected; drop when a fix is backported or Python 3.10 support ends.
+          audit+=(
+            --ignore GHSA-jqc8-qjfv-5m6r
+            --ignore CVE-2026-149205
+          )
+          # sphinx and myst-parser cap docutils<0.22 on Python 3.10 and <0.23 on
+          # Python 3.11+. PR #151's docutils 0.23.1 bump downgrades Sphinx to 3.5.3
+          # and breaks docs. Drop once sphinx and myst-parser allow docutils>=0.23.1.
+          audit+=(
+            --ignore GHSA-c3cf-rq9c-2hg9
+            --ignore CVE-2026-144963
+            --ignore GHSA-v94f-35v7-v735
+            --ignore CVE-2026-144966
           )
           if [[ "$EVENT_NAME" != pull_request ]]; then
             "${audit[@]}"
