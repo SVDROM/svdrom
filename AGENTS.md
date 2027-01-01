@@ -27,6 +27,6 @@
 ## Development Workflow
 - Unless specified otherwise, create feature branches from `main`
 - Use pull requests for code review
-- Use Conventional Commit PR titles (`feat:`, `fix:`, `chore:`, `docs:`, `build:`, `refactor:`, etc.). For breaking changes, use `feat!:` (or another type with `!`) or include a `BREAKING CHANGE:` footer in the squash commit body. PR titles become squash commit subjects, which `release-please` uses to compute versions and generate `CHANGELOG.md`.
-- Squash commits before merging
+- Use Conventional Commit PR titles (`feat:`, `fix:`, `chore:`, `docs:`, `build:`, `refactor:`, etc.). The **Validate PR title** check enforces the format. Use `!` in the title to flag a breaking change (e.g., `feat!:`).
+- Use **Squash and merge**, keeping the PR title as the squash commit subject. For breaking changes, keep the `!` or include a `BREAKING CHANGE:` footer in the squash commit body. Release Please uses squash commits to compute versions and generate `CHANGELOG.md`.
 - Use the branch naming convention `<agent-name>/<ticket>-<description>`
