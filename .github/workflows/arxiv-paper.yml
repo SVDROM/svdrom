@@ -1,0 +1,79 @@
+name: arXiv paper
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arxiv-paper
+    paths:
+      - paper.tex
+      - paper.bib
+      - paper-figures/**
+      - .github/workflows/arxiv-paper.yml
+
+concurrency:
+  group: arxiv-paper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  draft:
+    name: Build arXiv draft and source bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-fonts-recommended texlive-latex-extra
+
+      - name: Compile manuscript
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          latexmk -pdf -bibtex -interaction=nonstopmode -halt-on-error -file-line-error paper.tex
+          if grep -F 'Missing character' paper.log; then
+            exit 1
+          fi
+
+      - name: Package arXiv sources
+        run: |
+          set -euo pipefail
+          sources=(paper.tex paper.bbl paper.bib)
+          if [[ -d paper-figures ]]; then
+            sources+=(paper-figures)
+          fi
+          tar -czf arxiv-submission.tar.gz "${sources[@]}"
+
+      - name: Upload draft PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: arxiv-draft-pdf
+          path: paper.pdf
+          if-no-files-found: error
+
+      - name: Upload arXiv source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: arxiv-submission
+          path: arxiv-submission.tar.gz
+          if-no-files-found: error
+
+      - name: Commit rebuilt PDF
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arxiv-paper'
+        run: |
+          set -euo pipefail
+          if [[ -z "$(git status --porcelain -- paper.pdf)" ]]; then
+            echo "paper.pdf is already up to date; nothing to commit."
+            exit 0
+          fi
+          git add -- paper.pdf
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs: rebuild paper.pdf from ${GITHUB_SHA:0:7}"
+          git push origin HEAD:refs/heads/arxiv-paper

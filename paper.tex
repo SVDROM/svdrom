@@ -1,0 +1,279 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{authblk}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\svdrom}{\textsc{SVD-ROM}}
+\newcommand{\orcid}[1]{\href{https://orcid.org/#1}{\textup{#1}}}
+
+\lstset{
+  language=Python,
+  basicstyle=\small\ttfamily,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true
+}
+
+\title{SVD-ROM: A Python Package for Singular Value Decomposition
+  Reduced Order Modeling of Large Datasets}
+\author[1,2]{David I. Salvador-Jasin\thanks{Corresponding author.
+  Address: Cognition, London, UK. ORCID: \orcid{0000-0001-8892-2410}.}}
+\author[3]{Robert Vava}
+\author[1]{Oliver Strickson}
+\author[1]{Louisa van Zeeland\thanks{ORCID: \orcid{0009-0005-0392-4377}.}}
+\author[1]{Lydia France}
+\author[1]{Peter Yatsyshin}
+\author[1]{Scott Hosking}
+\affil[1]{The Alan Turing Institute, London, UK}
+\affil[2]{Cognition, San Francisco, USA}
+\affil[3]{Independent Researcher, London, UK}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+High-resolution datasets in fluid dynamics, weather, and climate can exceed
+the memory of a single workstation even when most of their variability is
+described by a small number of modes. We present \svdrom, an open-source
+Python package for singular value decomposition (SVD), proper orthogonal
+decomposition, and Optimized Dynamic Mode Decomposition (DMD). The package
+uses chunked Xarray and Dask arrays for preprocessing, decomposition, and
+large reconstructions. Optimized DMD fits temporal dynamics to the retained
+SVD coordinates and projects the resulting modes back to the physical
+grid. In an illustrative ERA5 workflow, a rank-40 decomposition of a 36\,GB
+temperature dataset supported a 45-day forecast on a laptop with 32\,GB
+of memory. This example demonstrates the computational workflow, not the
+predictive skill of the forecast.
+\end{abstract}
+
+\section{Introduction}
+
+Spatial and temporal resolution in fluid dynamics and atmospheric science
+can make even a single variable too large to load into memory. Yet these
+fields often contain coherent structures: a small set of modes can
+represent much of the variation in the snapshots. Proper orthogonal
+decomposition (POD) identifies such spatial modes
+\citep{Berkooz:1993}, while dynamic mode decomposition associates modes
+with growth, decay, and oscillation \citep{Schmid:2022}. Applying either
+method to a large gridded dataset requires more than an efficient
+decomposition: coordinate handling, preprocessing, and reconstruction can
+also make the workflow memory-intensive.
+
+\svdrom{} targets this end-to-end workflow on a single workstation, without
+requiring an MPI setup. Its central design is to separate the large,
+chunked linear algebra from the small nonlinear fit. A truncated SVD
+encodes the data once; downstream Optimized DMD models operate on the
+retained coordinates and use the same spatial basis to reconstruct or
+forecast fields on their original grid.
+
+\paragraph{Related software.}
+PyLOM \citep{Eiximeno:2025} and PySPOD \citep{Mengaldo:2021} target
+high-performance computing with MPI. PySPOD focuses on spectral proper
+orthogonal decomposition, a frequency-domain method for statistically
+stationary data \citep{Schmidt:2020,Towne:2018}. PyDMD
+\citep{Ichinaga:2024} implements a range of DMD variants and supplies the
+Optimized DMD solver used here. pyMOR \citep{Milk:2016} emphasizes
+reduction of parametrized models, while EZyRB \citep{Demo:2018} provides
+reduced-basis methods including interpolation for parametric studies.
+\svdrom{} instead focuses on data-driven analysis of chunked snapshots
+and preserves labels through the decomposition and prediction steps.
+
+\section{Background and methodology}
+
+\subsection{Snapshot matrices and truncated SVD}
+
+Stacking the spatial axes of a field gives a snapshot matrix
+$X \in \mathbb{R}^{m\times n}$ with one column per observation and
+$m$ spatial degrees of freedom. Multiple variables can also be folded
+into this spatial axis. The retained SVD factors give
+\begin{equation}
+  X \approx U_k \Sigma_k V_k^{*},
+  \qquad
+  Z = \Sigma_k V_k^{*},
+\end{equation}
+where $U_k$ contains $k$ orthonormal spatial basis vectors, $\Sigma_k$
+is diagonal with the retained singular values $\sigma_j$, $V_k^*$ is
+the conjugate transpose of the right singular vectors, and
+$Z \in \mathbb{R}^{k\times n}$ describes the snapshots in the reduced
+basis. Truncation is effective when the leading singular values account
+for most of the squared Frobenius norm.
+
+\subsection{Proper orthogonal decomposition}
+
+For POD, let $F$ be the field after optional removal of the temporal
+mean. Factoring $F/\sqrt{n}$ gives the spatial modes $\phi_j$ and modal
+energies $\lambda_j=\sigma_j^2$. The dimensional time coefficients are
+obtained by restoring the factor $\sqrt{n}$ to the coefficients of the
+normalized snapshots, giving the expansion
+\begin{equation}
+  F(\mathbf{x},t_i) \approx
+  \sum_{j=1}^{k} \phi_j(\mathbf{x})\,a_j(t_i),
+  \qquad
+  a_j(t_i) = \sqrt{n}\,(\Sigma_k V_k^{*})_{ji}.
+\end{equation}
+Each mode accounts for the fraction $\lambda_j/\|F/\sqrt{n}\|_F^2$
+of the field energy. For real fields, extended POD projects a second
+synchronously observed field, with columns $c'_i$ after optional
+centering, onto the time coefficients of the first
+\citep{Boree:2003}:
+\begin{equation}
+  \chi_j = \frac{1}{n\lambda_j}\sum_{i=1}^n a_j(t_i)c'_i,
+  \qquad \lambda_j > 0.
+\end{equation}
+The resulting pattern describes the part of the second field linearly
+associated with the first field's mode.
+
+\subsection{Optimized DMD in the retained subspace}
+
+In DMD, a spatial mode has time dependence of the form
+$e^{\omega_j t}$, with the real part of $\omega_j$ describing growth
+or decay and the imaginary part describing oscillation
+\citep{Schmid:2022}. Optimized DMD uses variable projection to fit these
+exponentials directly to the observation times, which need not be evenly
+spaced \citep{Askham:2018}. For a fit with $k$ modes, the latent problem
+can be written as
+\begin{equation}
+  \min_{\widetilde C,\,\omega}\;
+  \bigl\|Z-\widetilde C T(\omega)\bigr\|_F^2,
+  \qquad
+  T(\omega)_{ji} = e^{\omega_j t_i}.
+\end{equation}
+Here $\widetilde C$ is a $k\times k$ matrix of latent modes weighted by
+their amplitudes. The optimization eliminates the linear coefficients
+for a given $\omega$ and solves for the nonlinear frequencies. The
+physical-space coefficients are recovered as $U_k\widetilde C$.
+Evaluating the exponentials at new times yields a forecast. Its accuracy
+depends on the retained subspace and on how well the fitted exponentials
+represent the evolution beyond the training window.
+
+The package optionally supports bootstrap aggregation of Optimized DMD
+fits \citep{Sashidhar:2022}. Forecasts from a bagged fit can return an
+ensemble mean and variance; this spread reflects variability across the
+fits, not a guarantee of calibrated uncertainty. Hankel preprocessing
+can also stack successive snapshots into delay coordinates before the
+SVD to incorporate temporal history \citep{Brunton:2017}.
+
+\section{Software architecture and implementation}
+
+The public decomposition interface exposes \texttt{fit} and
+\texttt{reconstruct}. Models operate on labelled Xarray objects
+\citep{Hoyer:2017}, and their array-intensive operations can use Dask's
+blocked execution \citep{Rocklin:2015}. The
+\texttt{variable\_spatial\_stack} helper combines grid dimensions, and
+optionally variables from an Xarray Dataset, into a labelled spatial axis
+that can be unstacked after prediction. \texttt{StandardScaler} optionally
+standardizes the data as well as removing the temporal mean.
+
+\texttt{TruncatedSVD} provides two Dask backends. The deterministic
+backend uses a tall-and-skinny QR-based factorization and rechunks the
+array when needed so that one matrix axis consists of a single chunk
+\citep{Benson:2013}. The randomized backend approximates the leading
+subspace and can accept blocks along both axes \citep{Halko:2011}.
+Its oversampling and power-iteration parameters control the approximation
+at the cost of additional computation. Singular values are evaluated
+during fitting; flags allow users to defer the evaluation of the vectors
+and variance statistics.
+
+\texttt{POD} adds normalization, optional mean removal, energy diagnostics,
+and extended POD. It also offers a spatial-covariance solver: the blocks
+are contracted to an $m\times m$ matrix, then a dense eigensolve is
+performed. This route is appropriate when the spatial covariance itself
+fits in memory. \texttt{OptDMD} takes the already evaluated SVD factors and
+passes the reduced coordinates to the PyDMD-derived solver. The
+decomposition can be reused across fits without decomposing the input
+again; a fit requesting fewer modes uses only the leading SVD factors.
+For predictions above a configurable memory threshold,
+\texttt{OptDMD} uses Dask to form the output instead of materializing the
+entire field with NumPy. Its labelled predictions can be written to Zarr
+by chunk. Optional utilities provide weather verification metrics and
+climatology. The \texttt{SPOD} class is a placeholder, not a spectral POD
+implementation.
+
+\section{Worked example: ERA5 temperature}
+
+The JOSS draft reports a worked example using a 36\,GB slice of ERA5
+\citep{Hersbach:2020}. The field is temperature at 500\,hPa from
+1 January 2016 through 31 December 2019. The $0.25^\circ$ grid has
+$721\times1{,}440$ points, and the four-hour sampling gives 8,766 snapshots.
+The resulting matrix has 1,038,240 rows and 8,766 columns. The workflow
+centers the field at each grid point, stacks the spatial axes, and fits a
+rank-40 randomized SVD. An Optimized DMD fit uses the retained factors to
+forecast 45 days beyond the training window.
+
+\begin{lstlisting}
+import xarray as xr
+
+from svdrom import OptDMD, TruncatedSVD
+from svdrom.preprocessing import StandardScaler, variable_spatial_stack
+
+field = xr.open_dataarray("era5_slice.zarr", engine="zarr", chunks="auto")
+field = field.sel(time=slice("2016-01-01", "2019-12-31"))
+scaler = StandardScaler()
+X = variable_spatial_stack(
+    scaler(field), dims=("latitude", "longitude")
+).transpose("samples", "time")
+
+svd = TruncatedSVD(
+    n_components=40, algorithm="randomized", rechunk=True,
+    compute_var_ratio=True,
+).fit(X, n_power_iter=2, n_oversamples=15)
+model = OptDMD(n_modes=40, time_units="h").fit(svd.u, svd.s, svd.v)
+forecast = model.forecast(forecast_span="45 D").real.unstack() + scaler.mean
+forecast.to_zarr("forecast_45_days.zarr", mode="w")
+\end{lstlisting}
+
+The draft reports approximately ten minutes for the workflow on a
+10-core MacBook M1 Pro with 32\,GB of memory. Roughly seven minutes went
+to the randomized SVD; mean removal, the DMD fit, and forecasting took
+roughly one minute each. The retained components explained more than 80\%
+of the variance according to the reported SVD diagnostic. The DMD solver
+fit the dynamics to a $40\times8{,}766$ representation, rather than the
+full snapshot matrix. These figures describe a single reported run and
+are not a comparison of competing algorithms or a measure of forecast
+skill. The repository's
+\href{https://github.com/SVDROM/svdrom/tree/main/demos}{demo notebooks}
+include instructions for retrieving the ERA5 slice and show how to
+evaluate forecasts against climatology.
+
+\section{Conclusion}
+
+\svdrom{} lets researchers apply SVD-based reduction and Optimized DMD
+to labelled datasets larger than workstation memory. The split between
+chunked decomposition and low-dimensional fitting makes the same reduced
+representation useful for reconstruction, analysis, and forecasting.
+The ERA5 example illustrates this capability without implying that a
+low-rank reconstruction is sufficient for a skillful long-range forecast.
+The software was developed under The Alan Turing Institute's
+Environmental Forecasting mission and has been presented at Climate
+Informatics 2026, PyData London, and FOSDEM
+\citep{Salvador:2026a,Salvador:2026b,Salvador:2025}.
+The source code and examples are available at
+\url{https://github.com/SVDROM/svdrom}.
+
+\section*{AI usage disclosure}
+
+Generative AI tools were used to assist with code development,
+documentation editing, review of the JOSS manuscript, and preparation of
+this preprint draft.
+
+\section*{Acknowledgements}
+
+We acknowledge contributions from J. Nathan Kutz (Autodesk Research, UK)
+and Benet Eiximeno Franch (NVIDIA, Spain) for advice on the design of a
+scalable DMD implementation, and from the PyDMD development team for
+support in integrating Optimized DMD into \svdrom. DSJ, OS, LvZ, LF, PY,
+and SH were supported by The Alan Turing Institute.
+
+\bibliographystyle{plainnat}
+\bibliography{paper}
+
+\end{document}
