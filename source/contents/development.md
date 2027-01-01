@@ -51,3 +51,13 @@ uv run pre-commit run --all-files
 ```
 
 to check all files.
+
+## Pull requests
+
+Use a [Conventional Commit](https://www.conventionalcommits.org/) title,
+such as `fix: handle empty inputs`, so the **Validate PR title** check passes.
+When using **Squash and merge**, keep the PR title as the squash commit
+subject. Release Please reads squash commits on `main` to determine the
+next version and update the changelog. See the
+[release instructions](https://github.com/SVDROM/svdrom/blob/main/CONTRIBUTING.md#releases)
+for breaking changes and maintainer setup.

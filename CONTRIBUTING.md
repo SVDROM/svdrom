@@ -114,16 +114,28 @@ Notes:
 
 # Releases
 
-Use [Conventional Commits](https://www.conventionalcommits.org/) in squash
-merge titles (for example, `fix: handle empty inputs` or `feat: add a solver`).
-Release Please updates a release PR with `CHANGELOG.md` and the release
-manifest. After a maintainer reviews and merges it, Release Please creates a
-GitHub release and a `vMAJOR.MINOR.PATCH` tag. setuptools-scm derives the package
-version from that tag; don't bump versions in `pyproject.toml` or `uv.lock`.
+Use [Conventional Commits](https://www.conventionalcommits.org/) in PR titles
+(for example, `fix: handle empty inputs` or `feat(svd): add a solver`). The
+**Validate PR title** check runs when a PR is opened, edited, or reopened,
+and when new commits are pushed. If the check fails, edit the PR title.
+
+Use **Squash and merge** and keep the PR title as the squash commit subject.
+For a breaking change, add `!` to the title (for example,
+`feat(svd)!: change the solver API`) or include a `BREAKING CHANGE:` footer
+in the squash commit body. Release Please reads squash commits on `main`
+to compute the next version and updates a release PR with `CHANGELOG.md` and
+the release manifest. After a maintainer reviews and merges it, Release Please
+creates a GitHub release and a `vMAJOR.MINOR.PATCH` tag. setuptools-scm derives
+the package version from that tag; don't bump versions in `pyproject.toml` or `uv.lock`.
 Builds from a Git checkout need the tags and history.
 
 Maintainer setup:
 
+- Set the default squash commit message to use the pull request title. To
+  run **Validate PR title**, ensure the repository's Actions policy allows
+  `pull_request_target`. The workflow runs from the default branch and does
+  not check out PR code. To block merges on invalid titles, require the check
+  in the branch protection rules or ruleset after it has run.
 - Add a repository Actions secret named `RELEASE_PLEASE_TOKEN`: a fine-grained
   PAT scoped to `SVDROM/svdrom` with **Contents**, **Pull requests**, and
   **Issues** set to **Read and write**. Use an automation account or another
