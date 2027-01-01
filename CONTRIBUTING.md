@@ -132,8 +132,10 @@ Builds from a Git checkout need the tags and history.
 Maintainer setup:
 
 - Set the default squash commit message to use the pull request title. To
-  block merges on invalid titles, require **Validate PR title** in the
-  branch protection rules or ruleset after the check has run.
+  run **Validate PR title**, ensure the repository's Actions policy allows
+  `pull_request_target`. The workflow runs from the default branch and does
+  not check out PR code. To block merges on invalid titles, require the check
+  in the branch protection rules or ruleset after it has run.
 - Add a repository Actions secret named `RELEASE_PLEASE_TOKEN`: a fine-grained
   PAT scoped to `SVDROM/svdrom` with **Contents**, **Pull requests**, and
   **Issues** set to **Read and write**. Use an automation account or another
