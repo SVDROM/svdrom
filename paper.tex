@@ -51,8 +51,8 @@ uses chunked Xarray and Dask arrays for preprocessing, decomposition, and
 large reconstructions. Optimized DMD fits temporal dynamics to the retained
 SVD coordinates and projects the resulting modes back to the physical
 grid. An ERA5 worked example shows how to fit an Optimized DMD model to
-about 60\,GB of 850\,hPa temperature data on a standard laptop, then plot
-forecast skill and inspect the fitted modes.
+about 60\,GB of 850\,hPa temperature data on a standard laptop and
+evaluate its forecasts.
 \end{abstract}
 
 \section{Introduction}
@@ -240,58 +240,30 @@ Chunked prediction also avoids holding the entire forecast in memory.
 \citet{Salvador:2026a} report computing DMD on these ERA5 subsets in
 under 20 minutes on a 10-core laptop with 32\,GB of memory.
 
-\subsection{Plotting forecast skill and fitted modes}
+\subsection{Evaluating forecast skill}
 
-The listing below plots diagnostics directly from the winter fit. It
-assumes two 850\,hPa climatology arrays (2010--2019 and 1990--2019)
-prepared on the same grid and evaluation timestamps as the observations;
-the
+The next listing computes two latitude-weighted scores at each forecast
+time: root mean square error (RMSE) in kelvin and anomaly correlation
+coefficient (ACC) relative to the 1990--2019 climatology. It assumes
+an 850\,hPa climatology array prepared on the observation grid and
+indexed by forecast time. The
 \href{https://github.com/SVDROM/grid-search/blob/04095c350d216bfe831374cba49cb0bca8d3753b/evaluation_winter_2020.ipynb}{winter evaluation notebook}
-shows how to prepare the baselines.
+shows how to prepare the climatology.
 
 \begin{lstlisting}
-import numpy as np
-from matplotlib import pyplot as plt
 from svdrom.weather_utils import compute_acc, compute_rmse
 
-window = slice("2019-11-01T00", "2019-12-31T18")
-reconstruction = (model.reconstruct(window).real.unstack()
-                  + scaler.mean)
 obs = era5.sel(time=forecast.time)
-fig, (rmse_ax, acc_ax) = plt.subplots(1, 2, layout="constrained")
-compute_rmse(era5.sel(time=reconstruction.time), reconstruction).plot(
-    ax=rmse_ax, label="reconstruction")
-compute_rmse(obs, forecast).plot(ax=rmse_ax, label="forecast")
-for years in ("2010-2019", "1990-2019"):
-    baseline = xr.open_dataarray(f"t850_clim_{years}.zarr", chunks="auto")
-    baseline = baseline.sel(time=obs.time)
-    compute_rmse(obs, baseline).plot(ax=rmse_ax, label=years)
-    if years == "1990-2019":
-        compute_acc(obs, forecast, baseline).plot(ax=acc_ax)
-rmse_ax.axvline(forecast.time.values[0], color="k")
-rmse_ax.set_ylabel("RMSE [K]")
-rmse_ax.legend()
-acc_ax.axhline(0, color="k", linestyle="--")
-acc_ax.set_ylabel("ACC")
+climatology = xr.open_dataarray("t850_clim_1990-2019.zarr", chunks="auto")
+climatology = climatology.sel(time=forecast.time)
+scores = xr.Dataset({
+    "rmse": compute_rmse(obs, forecast),
+    "acc": compute_acc(obs, forecast, climatology),
+}).compute()
 \end{lstlisting}
 
-To inspect the fitted dynamics, plot the spatial pattern and time series
-of the first and third modes ranked by amplitude.
-
-\begin{lstlisting}
-order = np.argsort(-np.abs(model.amplitudes))
-fig, axes = plt.subplots(2, 2, layout="constrained")
-for row, rank in enumerate((0, 2)):
-    mode = order[rank]
-    spatial = model.modes.isel(components=mode).real.unstack()
-    spatial.plot(x="longitude", y="latitude", ax=axes[row, 0])
-    axes[row, 0].set_title(f"Mode {rank + 1} by amplitude")
-    model.dynamics.isel(components=mode).real.plot(ax=axes[row, 1])
-plt.show()
-\end{lstlisting}
-
-The figures show the corresponding diagnostics from the saved
-Climate Informatics fits, not a rerun of the abbreviated listing.
+The figures illustrate forecast skill and fitted modes from the saved
+Climate Informatics fits, not a rerun of the abbreviated listings.
 The summer fit also shown in Figure~\ref{fig:era5-t850-skill} used
 20 modes with Hankel delay embedding and a shifted 10-year training
 window (July 2010--June 2020).
@@ -339,9 +311,8 @@ chunked decomposition and low-dimensional fitting makes the same reduced
 representation useful for reconstruction, analysis, and forecasting.
 The ERA5 worked example shows how to fit a model and produce forecasts
 without holding a multiyear record in memory on a standard laptop.
-It also shows how to plot forecast skill and interpret fitted modes
-without assuming that a low-rank reconstruction is sufficient for a
-skillful long-range forecast.
+It also shows how to evaluate forecast skill instead of assuming that a
+low-rank reconstruction is sufficient for a skillful long-range forecast.
 The software was developed under The Alan Turing Institute's
 Environmental Forecasting mission and has been presented at Climate
 Informatics 2026, PyData London, and FOSDEM
