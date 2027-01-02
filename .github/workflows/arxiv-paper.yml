@@ -8,6 +8,7 @@ on:
     paths:
       - paper.tex
       - paper.bib
+      - figures/**
       - paper-figures/**
       - .github/workflows/arxiv-paper.yml
 
@@ -44,7 +45,7 @@ jobs:
       - name: Package arXiv sources
         run: |
           set -euo pipefail
-          sources=(paper.tex paper.bbl paper.bib)
+          sources=(paper.tex paper.bbl paper.bib figures)
           if [[ -d paper-figures ]]; then
             sources+=(paper-figures)
           fi

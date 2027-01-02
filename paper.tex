@@ -7,6 +7,7 @@
 \usepackage{graphicx}
 \usepackage{listings}
 \usepackage[authoryear,round]{natbib}
+\usepackage{placeins}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 
@@ -51,8 +52,9 @@ large reconstructions. Optimized DMD fits temporal dynamics to the retained
 SVD coordinates and projects the resulting modes back to the physical
 grid. In an illustrative ERA5 workflow, a rank-40 decomposition of a 36\,GB
 temperature dataset supported a 45-day forecast on a laptop with 32\,GB
-of memory. This example demonstrates the computational workflow, not the
-predictive skill of the forecast.
+of memory. A separate ERA5 evaluation at 850\,hPa uses the same approach
+to analyze forecast errors and spatial power spectra from models fitted
+to decade-long datasets on a standard laptop.
 \end{abstract}
 
 \section{Introduction}
@@ -198,7 +200,9 @@ by chunk. Optional utilities provide weather verification metrics and
 climatology. The \texttt{SPOD} class is a placeholder, not a spectral POD
 implementation.
 
-\section{Worked example: ERA5 temperature}
+\section{ERA5 analysis on a standard laptop}
+
+\subsection{Worked example: Temperature at 500 hPa}
 
 The JOSS draft reports a worked example using a 36\,GB slice of ERA5
 \citep{Hersbach:2020}. The field is temperature at 500\,hPa from
@@ -244,14 +248,76 @@ skill. The repository's
 include instructions for retrieving the ERA5 slice and show how to
 evaluate forecasts against climatology.
 
+\subsection{Forecast evaluation: Temperature at 850 hPa}
+
+The Climate Informatics 2026 evaluation \citep{Salvador:2026a} used
+two separate 10-year ERA5 temperature records at 850\,hPa, each sampled
+every six hours on the global $0.25^\circ$ grid and about 60\,GB in size.
+The winter model was trained on January 2010--December 2019 with
+10 modes and no delay embedding. The summer model was trained on
+July 2010--June 2020 with 20 modes and Hankel delay embedding.
+For each model, the evaluation covered the last two months of training
+and a 45-day forecast beyond the training period.
+
+The extended abstract reports computing DMD on ERA5 subsets of this
+size in under 20 minutes on a 10-core laptop with 32\,GB of memory.
+The key is that the full temperature record never has to fit in RAM:
+Xarray keeps the grid and time labels, while Dask reads and preprocesses
+blocks from disk. Randomized SVD reduces the chunked snapshot matrix
+to a small set of spatial modes and their time coefficients before
+Optimized DMD fits the dynamics. Large predictions can then be formed
+in chunks on the original grid. This lets researchers compare forecast
+fields with ERA5 and climatology without loading the full training
+record onto a high-memory node.
+
+Figure~\ref{fig:era5-t850-skill} shows that forecast RMSE is broadly
+comparable to climatology, while anomaly correlation is modest and
+mostly positive. Figure~\ref{fig:era5-t850-spectrum} shows what the
+scalar scores do not: at the four plotted forecast times, DMD and
+climatology have similar spatial spectra, and both have less power
+than ERA5 across much of the plotted wavelength range. The spectra
+are snapshot comparisons, not averages over the 45-day forecasts.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.94\linewidth]{figures/era5_t850_rmse_acc.png}
+  \caption{ERA5 temperature at 850\,hPa for winter (top) and summer
+    (bottom) 2020. Left: RMSE (K) for the final two months of
+    reconstruction and the subsequent 45-day forecast, compared with
+    2010--2019 and 1990--2019 climatologies. The vertical line marks the
+    forecast start. Right: forecast anomaly correlation coefficient
+    (ACC) with a zero reference line. Reproduced from Figure~1 of the
+    Climate Informatics 2026 extended abstract by
+    \citet{Salvador:2026a}, under
+    \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.}
+  \label{fig:era5-t850-skill}
+\end{figure}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.94\linewidth]{figures/era5_t850_power_spectrum_winter.png}
+  \par\smallskip
+  \includegraphics[width=0.94\linewidth]{figures/era5_t850_power_spectrum_summer.png}
+  \caption{Spatial power of ERA5 temperature at 850\,hPa as a function
+    of wavelength (km), comparing ERA5, the DMD forecast, and the
+    1990--2019 climatology. Winter (top) shows 1 January and 1 February;
+    summer (bottom) shows 1 July and 1 August, all at 00:00 UTC in 2020.
+    From the
+    \href{https://github.com/SVDROM/grid-search/tree/04095c350d216bfe831374cba49cb0bca8d3753b}{winter and summer evaluation notebooks}.}
+  \label{fig:era5-t850-spectrum}
+\end{figure}
+
+\FloatBarrier
 \section{Conclusion}
 
 \svdrom{} lets researchers apply SVD-based reduction and Optimized DMD
 to labelled datasets larger than workstation memory. The split between
 chunked decomposition and low-dimensional fitting makes the same reduced
 representation useful for reconstruction, analysis, and forecasting.
-The ERA5 example illustrates this capability without implying that a
-low-rank reconstruction is sufficient for a skillful long-range forecast.
+The ERA5 experiments show that the decomposition, forecast, and
+evaluation can be done without holding a multiyear record in memory on
+a standard laptop. They do not imply that a low-rank reconstruction is
+sufficient for a skillful long-range forecast.
 The software was developed under The Alan Turing Institute's
 Environmental Forecasting mission and has been presented at Climate
 Informatics 2026, PyData London, and FOSDEM
